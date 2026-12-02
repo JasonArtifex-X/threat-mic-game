@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>THREAT-MIC-001 // CRT Field Terminal</title>
+<style>
+  :root {
+    --phosphor: #59ff8b;
+    --phosphor-dim: #1d7a3c;
+    --amber: #ffb84d;
+    --alert: #ff4d4d;
+    --bezel: #22252a;
+    --screen-bg: #07110b;
+  }
+  * { box-sizing: border-box; font-family: "Courier New", Courier, monospace; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #111317;
+    color: var(--phosphor);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
+  }
+  .crt-frame {
+    width: 100%;
+    max-width: 860px;
+    background: var(--bezel);
+    border: 4px solid #353a42;
+    border-radius: 22px;
+    padding: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.75), inset 0 2px 3px rgba(255,255,255,0.12);
+  }
+  .crt-screen {
+    position: relative;
+    background: var(--screen-bg);
+    border-radius: 14px;
+    padding: 18px;
+    border: 2px solid #0e1a12;
+    overflow: hidden;
+  }
+  .crt-screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.28) 3px,
+      rgba(0,0,0,0.28) 4px
+    );
+    pointer-events: none;
+  }
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--phosphor-dim);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    font-size: 13px;
+  }
+  .stage {
+    position: relative;
+    height: 260px;
+    background: radial-gradient(circle at center, #0e2416 0%, #050c08 85%);
+    border: 1px solid var(--phosphor-dim);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    transition: transform 0.25s ease;
+  }
+  .stage.zoomed { transform: scale(1.38); }
+  .npc-wrap {
+    text-align: center;
+    user-select: none;
+  }
+  .banana {
+    font-size: 72px;
+    line-height: 1;
+    filter: drop-shadow(0 0 12px rgba(255, 215, 64, 0.35));
+  }
+  .status-tag {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--amber);
+  }
+  .log {
+    margin-top: 12px;
+    min-height: 68px;
+    max-height: 110px;
+    overflow-y: auto;
+    background: #040906;
+    border: 1px solid var(--phosphor-dim);
+    padding: 10px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .controls {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: 8px;
+  }
+  input[type="text"] {
+    background: #040906;
+    border: 1px solid var(--phosphor);
+    color: var(--phosphor);
+    padding: 9px 10px;
+    font-size: 14px;
+    outline: none;
+  }
+  button {
+    background: #102b19;
+    color: var(--phosphor);
+    border: 1px solid var(--phosphor);
+    padding: 9px 12px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { background: #194427; }
+  button.active { background: var(--amber); color: #111; border-color: var(--amber); font-weight: bold; }
+  @media (max-width: 640px) {
+    .controls { grid-template-columns: 1fr 1fr; }
+    input[type="text"] { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+  <div class="crt-frame">
+    <div class="crt-screen">
+      <div class="hud">
+        <span>UNIT: THREAT-MIC-001</span>
+        <span>OPERATIVE: AGENT CAVENDISH</span>
+        <span id="traceReadout">TRACE: 12%</span>
+        <span id="audioReadout">AUDIO: OPEN MIC</span>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="npc-wrap">
+          <div class="banana" id="bananaSprite">🍌</div>
+          <div class="status-tag" id="npcMood">[SURVEILLANCE ACTIVE - PEEL INTACT]</div>
+        </div>
+      </div>
+
+      <div class="log" id="log">
+        <div>&gt; Feed turns into voice-to-text transcripts. Watch for auto-sabotage before sending.</div>
+      </div>
+
+      <div class="controls">
+        <input type="text" id="speechInput" placeholder="Type what you say into the mic..." />
+        <button id="sabotageBtn" type="button">Sabotage Feed</button>
+        <button id="headphonesBtn" type="button">Wired Headphones</button>
+        <button id="zoomBtn" type="button">Surveillance Zoom</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const speechInput = document.getElementById("speechInput");
+  const sabotageBtn = document.getElementById("sabotageBtn");
+  const headphonesBtn = document.getElementById("headphonesBtn");
+  const zoomBtn = document.getElementById("zoomBtn");
+  const stage = document.getElementById("stage");
+  const logEl = document.getElementById("log");
+  const traceReadout = document.getElementById("traceReadout");
+  const audioReadout = document.getElementById("audioReadout");
+  const npcMood = document.getElementById("npcMood");
+
+  let trace = 12;
+  let headphonesOn = false;
+  let zoomed = false;
+  let gameOver = false;
+
+  const glitchMap = [
+    ["banana", "POTASSIUM_ASSET"],
+    ["mic", "HOT_WIRE"],
+    ["safe", "COMPROMISED"],
+    ["plan", "HAMMOCK_PROTOCOL"],
+    ["hello", "C_A_V_E_N_D_I_S_H"]
+  ];
+
+  function writeLog(msg) {
+    const line = document.createElement("div");
+    line.textContent = "> " + msg;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function updateHud() {
+    trace = Math.max(0, Math.min(100, trace));
+    traceReadout.textContent = "TRACE: " + trace + "%";
+    if (trace >= 100 && !gameOver) {
+      gameOver = true;
+      writeLog("TRACE COMPLETE. Cavendish has your location. Reload to try again.");
+      npcMood.textContent = "[CAVENDISH IS COMING FOR YOU]";
+      [speechInput, sabotageBtn, headphonesBtn, zoomBtn].forEach(el => el.disabled = true);
+      return;
+    }
+    audioReadout.textContent = headphonesOn ? "AUDIO: WIRED HEADPHONES" : "AUDIO: OPEN MIC";
+    npcMood.textContent = zoomed
+      ? "[ZOOM LOCKED - CAVENDISH SPOTS LENS]"
+      : headphonesOn
+        ? "[WIRED ISOLATION - LOOP DAMPENED]"
+        : "[SURVEILLANCE ACTIVE - PEEL INTACT]";
+  }
+
+  function sabotageText(raw) {
+    let out = raw.trim() || "nothing to report";
+    for (const [word, replacement] of glitchMap) {
+      const re = new RegExp("\\b" + word + "\\b", "gi");
+      out = out.replace(re, replacement);
+    }
+    if (out === raw.trim()) {
+      out = out.split(" ").reverse().join(" ") + " [SCRAMBLED]";
+    }
+    return out;
+  }
+
+  sabotageBtn.addEventListener("click", () => {
+    const raw = speechInput.value;
+    const garbled = sabotageText(raw);
+    speechInput.value = garbled;
+    trace += headphonesOn ? 4 : 14;
+    writeLog('Cavendish intercepted transcript: "' + garbled + '"');
+    updateHud();
+  });
+
+  headphonesBtn.addEventListener("click", () => {
+    headphonesOn = !headphonesOn;
+    headphonesBtn.classList.toggle("active", headphonesOn);
+    trace += headphonesOn ? -5 : 6;
+    writeLog(headphonesOn
+      ? "Wired headphones plugged in. Feedback bleed reduced."
+      : "Wired headphones unplugged. Room mic exposed.");
+    updateHud();
+  });
+
+  zoomBtn.addEventListener("click", () => {
+    zoomed = !zoomed;
+    zoomBtn.classList.toggle("active", zoomed);
+    stage.classList.toggle("zoomed", zoomed);
+    trace += zoomed ? 9 : -2;
+    writeLog(zoomed
+      ? "Surveillance zoom engaged on Cavendish."
+      : "Surveillance zoom reset to wide shot.");
+    updateHud();
+  });
+
+  speechInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const text = speechInput.value.trim();
+      if (!text) return;
+      trace += headphonesOn ? 3 : 8;
+      writeLog('Transmitted: "' + text + '"');
+      speechInput.value = "";
+      updateHud();
+    }
+  });
+
+  updateHud();
+</script>
+</body>
+</html>
